@@ -368,3 +368,16 @@ test("integer vars compare as integers and expressions stay typed", () => {
 });
 
 module.exports = { all };
+
+test("zig: sky preset and the window icon", () => {
+  const p = GM.starterProject();
+  p.theme = GM.normTheme(GM.PRESETS.find((t) => t.id === "sky"));
+  p.app.icon = { img: PNG, file: "app.png" };
+  assert.ok(!gen(p).code.includes("setIcon("), "no icon on an overlay");
+  p.mode = "app";
+  const code = gen(p).code;
+  assert.ok(code.includes("goome.c.GOOME_PRESET_SKY"), "sky preset");
+  for (const re of [/if \(app_icon\) \|\*b\| g\.setIcon\(b\) catch \{\};/]) assert.match(code, re);
+  p.settings = Object.assign({}, GM.SETTINGS_DEFAULT, { iconSource: "files" });
+  assert.ok(gen(p).files.includes("app.png"), "file mode lists the icon");
+});

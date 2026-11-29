@@ -89,6 +89,10 @@
       bg: 0xFF1C1418, panel: 0xEE241A1F, border: 0x22FFD6E4, text: 0xFFF5E8EE, text_dim: 0xFFB09AA5, accent: 0xFFF27BA6,
       accent_text: 0xFF2A0D18, hover: 0xFF3A2A31, active: 0xFF46333C, input_bg: 0xFF2E2228, radius: 14,
     }),
+    preset("sky", "Sky", "light", {
+      bg: 0xFFEEF4FA, panel: 0xF6FAFCFF, border: 0x261E3A5C, text: 0xFF15243A, text_dim: 0xFF5D6E85, accent: 0xFF2F7BF6,
+      accent_text: 0xFFFFFFFF, hover: 0xFFDCE7F3, active: 0xFFCBDAEB, input_bg: 0xFFE3ECF6, shadow: 0x3014325A, radius: 12,
+    }),
   ];
   GM.themeBase = (t) => (t && t.base === "light" ? GM.LIGHT : GM.DARK);
   const dataImg = (s) => (typeof s === "string" && /^data:image\//i.test(s) ? s : "");
@@ -106,7 +110,7 @@
     if (q) out.quick = { accent: (+q.accent >>> 0) || 0xFF6FDC5F, dark: q.dark !== false, radius: Number.isFinite(+q.radius) ? +q.radius : 10, scale: +q.scale > 0 ? Math.min(4, +q.scale) : 1 };
     return out;
   };
-  GM.PRESET_ENUM = { dark: "DARK", light: "LIGHT", midnight: "MIDNIGHT", paper: "PAPER", mint: "MINT", contrast: "HIGH_CONTRAST", rose: "ROSE" };
+  GM.PRESET_ENUM = { dark: "DARK", light: "LIGHT", midnight: "MIDNIGHT", paper: "PAPER", mint: "MINT", contrast: "HIGH_CONTRAST", rose: "ROSE", sky: "SKY" };
   GM.themeMake = (accent, dark, radius) => {
     const t = Object.assign({}, dark ? GM.DARK : GM.LIGHT);
     const mix = (a, b, x) => {
@@ -505,6 +509,9 @@
       hotkeys: Array.isArray(o.hotkeys) ? o.hotkeys.filter((k) => plain(k) && k.combo).map((k) => Object.assign(k, { actions: Array.isArray(k.actions) ? k.actions.filter(plain) : [] })) : [],
       config: GM.normConfig(o.config),
     };
+    const ic = out.app.icon;
+    if (ic && typeof ic === "object" && dataImg(ic.img)) out.app.icon = { img: ic.img, file: String(ic.file || "app_icon.png") };
+    else delete out.app.icon;
     if (o.settings && typeof o.settings === "object") out.settings = Object.assign({}, GM.SETTINGS_DEFAULT, o.settings);
     out.root = GM.normNodes(out.root).filter((n) => GM.TYPES[n.type]);
     return out;

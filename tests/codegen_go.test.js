@@ -3,6 +3,7 @@ const assert = require("node:assert");
 const { spawnSync } = require("node:child_process");
 const { X, GM, docs } = require("./load.js");
 
+const ICON_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const gen = (p) => X.generate(p, "go");
 
 function everything(mode) {
@@ -122,4 +123,17 @@ test("go: expressions keep types straight", () => {
   assert.match(code, /s\.n = int\(pick\[float64\]\(s\.on, float64\(s\.n\)\*2, 2\.5\)\)/);
   assert.match(code, /s\.on = float64\(s\.n\) > 2 && s\.on == false|s\.on = float64\(s\.n\) > 2 && !s\.on/);
   assert.match(code, /func pick\[T any\]/);
+});
+
+test("go: sky preset and the window icon", () => {
+  const p = GM.starterProject();
+  p.theme = GM.normTheme(GM.PRESETS.find((t) => t.id === "sky"));
+  p.app.icon = { img: ICON_PNG, file: "app.png" };
+  assert.ok(!gen(p).code.includes("SetIcon("), "no icon on an overlay");
+  p.mode = "app";
+  const code = gen(p).code;
+  assert.ok(code.includes("PresetSky"), "sky preset");
+  for (const re of [/if appIcon != nil \{\n\t+_ = a\.G\.SetIcon\(appIcon\)/]) assert.match(code, re);
+  p.settings = Object.assign({}, GM.SETTINGS_DEFAULT, { iconSource: "files" });
+  assert.ok(gen(p).files.includes("app.png"), "file mode lists the icon");
 });

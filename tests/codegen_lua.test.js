@@ -150,7 +150,7 @@ function coverage() {
   const app = clone();
   app.mode = "app";
   app.title = "app mode";
-  app.app = { w: 800, h: 500, titlebar: false, menubar: true, statusbar: true, nopad: true, status: "{count} items" };
+  app.app = { w: 800, h: 500, titlebar: false, menubar: true, statusbar: true, nopad: true, status: "{count} items", icon: { img: PNG, file: "app.png" } };
   app.root = [N("menubar", {}, [N("menu", { label: "File" }, [on(N("menu_item", { label: "Open", shortcut: "Ctrl+O" }), "click", A("toast", { text: "open" })), N("menu_item", { label: "Plain" }), N("menu_sep"),
     B("menu_item", vFlag, { label: "Checked", check: true, shortcut: "Ctrl+B" }), on(N("menu_item", { label: "Own", check: true, var: "own_mi", on: true }), "click", A("toast", { text: "own" })), N("menu", { label: "Sub" }, [N("menu_item", { label: "Deep" })])])])].concat(body.slice(0, 12));
   app.theme = GM.normTheme(Object.assign({}, GM.PRESETS[1], { quick: { accent: 0xFF3366FF, dark: false, radius: 6, scale: 1.5 } }));
@@ -331,4 +331,17 @@ test("generated programs run on the test backend", { skip: !real }, () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("lua: sky preset and the window icon", () => {
+  const p = GM.starterProject();
+  p.theme = GM.normTheme(GM.PRESETS.find((t) => t.id === "sky"));
+  p.app.icon = { img: PNG, file: "app.png" };
+  assert.ok(!gen(p).code.includes("window_icon("), "no icon on an overlay");
+  p.mode = "app";
+  const code = gen(p).code;
+  assert.ok(code.includes("goome.PRESET_SKY"), "sky preset");
+  for (const re of [/if data\.app_icon then\n\s+app\.g:window_icon\(data\.app_icon\)/]) assert.match(code, re);
+  p.settings = Object.assign({}, GM.SETTINGS_DEFAULT, { iconSource: "files" });
+  assert.ok(gen(p).files.includes("app.png"), "file mode lists the icon");
 });

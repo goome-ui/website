@@ -121,3 +121,28 @@ test("images that arent data urls get dropped", () => {
   assert.strictEqual(t.icons.check.img, png);
   assert.strictEqual(GM.normElement({ name: "pic", parts: [{ kind: "bitmap", f: { img: png } }] }).parts[0].f.img, png);
 });
+
+test("app icon only takes data url images and sky reaches every language", () => {
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  const bad = GM.normProject(Object.assign(GM.starterProject(), { mode: "app", app: { w: 300, h: 200, icon: { img: "https://example.com/x.png", file: "x.png" } } }));
+  assert.ok(!bad.app.icon);
+  const odd = GM.normProject(Object.assign(GM.starterProject(), { mode: "app", app: { icon: "nope" } }));
+  assert.ok(!odd.app.icon);
+  const good = GM.normProject(Object.assign(GM.starterProject(), { mode: "app", app: { icon: { img: png, file: 5 } } }));
+  assert.deepStrictEqual(good.app.icon, { img: png, file: "5" });
+  const p = GM.starterProject();
+  p.mode = "app";
+  p.app.icon = { img: png, file: "app.png" };
+  p.theme = GM.normTheme(GM.PRESETS.find((t) => t.id === "sky"));
+  const sky = { c: "GOOME_PRESET_SKY", cs: "Preset.Sky", py: "goome.PRESET_SKY", java: "Theme.PRESET_SKY", gd: "GoomeUI.PRESET_SKY", rust: "goome::PRESET_SKY", node: "goome.PRESET_SKY", go: "goome.PresetSky", zig: "GOOME_PRESET_SKY", lua: "goome.PRESET_SKY" };
+  const icon = { c: "goome_window_icon(g, &app_icon)", cs: "app.Goome.SetIcon(appIcon)", py: "app.g.set_icon(APP_ICON)", java: "app.goome().icon(appIcon)", rust: ".window_icon(Some(icon))", node: "a.g.setIcon(appIcon)", go: "a.G.SetIcon(appIcon)", zig: "g.setIcon(b)", lua: ":window_icon(data.app_icon)" };
+  each(p, (code, l) => {
+    assert.ok(code.includes(sky[l]), l + " sky");
+    if (icon[l]) assert.ok(code.includes(icon[l]), l + " icon");
+    else assert.ok(!/icon\(|set_icon|SetIcon/i.test(code.replace(/theme_set_icon|ICON_\w+/g, "")), l + " no icon");
+  });
+  assert.ok(X.generate(p, "gd").warnings.some((w) => /window icon/.test(w.msg)));
+  const titled = JSON.parse(JSON.stringify(p));
+  titled.app.titlebar = true;
+  each(titled, (code, l) => icon[l] && assert.ok(code.includes(icon[l]), l + " icon with a titlebar"));
+});

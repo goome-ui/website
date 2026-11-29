@@ -127,6 +127,7 @@
     ["wrap", "GOOME_EDIT_WRAP", "EditFlags.Wrap", "goome.EDIT_WRAP"], ["mono", "GOOME_EDIT_MONO", "EditFlags.Mono", "goome.EDIT_MONO"]];
   const TFLAGS = [["sortable", "GOOME_TABLE_SORTABLE", "TableFlags.Sortable", "goome.TABLE_SORTABLE"], ["resizable", "GOOME_TABLE_RESIZABLE", "TableFlags.Resizable", "goome.TABLE_RESIZABLE"],
     ["stripes", "GOOME_TABLE_STRIPES", "TableFlags.Stripes", "goome.TABLE_STRIPES"], ["borders", "GOOME_TABLE_BORDERS", "TableFlags.Borders", "goome.TABLE_BORDERS"]];
+  const appIcon = (project) => (project.mode === "app" && project.app && project.app.icon && project.app.icon.img ? project.app.icon : null);
   const AFLAGS = [["titlebar", "GOOME_APP_TITLEBAR", "AppFlags.TitleBar", "goome.APP_TITLEBAR"], ["menubar", "GOOME_APP_MENUBAR", "AppFlags.MenuBar", "goome.APP_MENUBAR"],
     ["statusbar", "GOOME_APP_STATUSBAR", "AppFlags.StatusBar", "goome.APP_STATUSBAR"], ["nopad", "GOOME_APP_NO_PAD", "AppFlags.NoPad", "goome.APP_NO_PAD"]];
   const IFLAGS = [["password", "GOOME_INPUT_PASSWORD", "InputFlags.Password", "goome.INPUT_PASSWORD"], ["readonly", "GOOME_INPUT_READONLY", "InputFlags.ReadOnly", "goome.INPUT_READONLY"],
@@ -2336,7 +2337,7 @@
 
   const thName = (k) => THC[k] || pascal(k);
   const NEWF = new Set(GM.THEME_AUTO_COLORS.concat(GM.THEME_NEW_SIZES, GM.THEME_FONTS));
-  const CS_PRESET = { DARK: "Dark", LIGHT: "Light", MIDNIGHT: "Midnight", PAPER: "Paper", MINT: "Mint", HIGH_CONTRAST: "HighContrast", ROSE: "Rose" };
+  const CS_PRESET = { DARK: "Dark", LIGHT: "Light", MIDNIGHT: "Midnight", PAPER: "Paper", MINT: "Mint", HIGH_CONTRAST: "HighContrast", ROSE: "Rose", SKY: "Sky" };
   function enumLit(k, v, lang) {
     const names = GM.THEME_ENUMS[k];
     const nm = names && names[v | 0];
@@ -2573,6 +2574,8 @@
     const hks = hotkeyBody(ctx, hout);
     const els = [];
     for (const info of ctx.used.values()) els.push(elementCode(ctx, info));
+    const icon = appIcon(project);
+    if (icon) addBitmap(ctx, "app_icon", icon.file, icon.img);
     const th = themeLines(ctx);
     const cl = configLines(ctx);
     const sec = sectionThemes(ctx);
@@ -2618,6 +2621,7 @@
     if (ctx.need.app) L.push("    app = g;");
     L.push("    goome_ui *u = goome_ui_new(g);", "    if (!u) {", '        fprintf(stderr, "no memory for the ui\\n");', "        goome_close(g);", "        return 1;", "    }");
     bl.load.forEach((l) => L.push("    " + l));
+    if (icon) L.push("    if (app_icon_ok) goome_window_icon(g, &app_icon);");
     for (const x of ctx.extraSkins || []) L.push("    " + x.id + "_k = (goome_skin){&" + x.id + ", " + x.e + "};");
     if (th.length) L.push("    set_theme(u);");
     if (cl.length) L.push("    set_config(u);");
@@ -2655,6 +2659,8 @@
     const hks = hotkeyBody(ctx, hout);
     const els = [];
     for (const info of ctx.used.values()) els.push(elementCode(ctx, info));
+    const icon = appIcon(project);
+    if (icon) addBitmap(ctx, "app_icon", icon.file, icon.img);
     const th = themeLines(ctx);
     const cl = configLines(ctx);
     const bl = bitmapLoads(ctx);
@@ -2675,6 +2681,7 @@
       } else L.push("    app = new GoomeApp(" + strq(project.title, "cs") + ", " + (project.app.w | 0) + ", " + (project.app.h | 0) + ") { Flags = " + fl + " };");
       L.push("}", "catch (GoomeException e)", "{", "    Console.Error.WriteLine(\"cant open a window: \" + e.Message);", "    return 1;", "}");
       L.push("using (app)", "{");
+      if (icon) L.push("    if (appIcon != null) app.Goome.SetIcon(appIcon);");
       if (th.length) L.push("    SetTheme(app.Ui.Theme);");
       if (cl.length) L.push("    SetConfig(app.Ui);");
       reg("app.Goome").forEach((l) => L.push("    " + l));
@@ -2722,6 +2729,8 @@
     const hks = hotkeyBody(ctx, hout);
     const els = [];
     for (const info of ctx.used.values()) els.push(elementCode(ctx, info));
+    const icon = appIcon(project);
+    if (icon) addBitmap(ctx, "app_icon", icon.file, icon.img);
     const th = themeLines(ctx);
     const cl = configLines(ctx);
     const bl = bitmapLoads(ctx);
@@ -2758,9 +2767,10 @@
       const fl = flags(AFLAGS, project.app, "py");
       const extra = project.app.titlebar ? ", window_flags=goome.WINDOW_RESIZABLE | goome.WINDOW_BORDERLESS | goome.WINDOW_TRANSPARENT | goome.WINDOW_CENTER" : "";
       L.push("", "app = goome.App(" + strq(project.title, "py") + ", " + (project.app.w | 0) + ", " + (project.app.h | 0) + ", flags=" + fl + extra + ")", "");
-      if (th.length || cl.length || ctx.need.g || hks.length) {
+      if (th.length || cl.length || ctx.need.g || hks.length || icon) {
         L.push("", "@app.on_start", "def start():");
         if (ctx.need.g) L.push("    global G", "    G = app.g");
+        if (icon) L.push("    if APP_ICON is not None:", "        try:", "            app.g.set_icon(APP_ICON)", "        except goome.GoomeError:", "            pass");
         if (th.length) L.push("    set_theme(app.ui.theme)");
         if (cl.length) L.push("    set_config(app.ui)");
         L.push(...regs("app.g"), "");
@@ -2805,6 +2815,8 @@
     const hks = hotkeyBody(ctx, hout);
     const els = [];
     for (const info of ctx.used.values()) els.push(elementCode(ctx, info));
+    const icon = appIcon(project);
+    if (icon) addBitmap(ctx, "app_icon", icon.file, icon.img);
     const th = themeLines(ctx);
     const cl = configLines(ctx);
     const bl = bitmapLoads(ctx);
@@ -2831,6 +2843,7 @@
       L.push("        App app = new App(" + strq(project.title, "cs") + ", " + (project.app.w | 0) + ", " + (project.app.h | 0) + ").flags(" + fl + ");");
       if (project.app.titlebar) L.push("        app.options(new Options().windowFlags(Goome.WINDOW_RESIZABLE | Goome.WINDOW_BORDERLESS | Goome.WINDOW_TRANSPARENT | Goome.WINDOW_CENTER));");
       const S = setup("ui", "app.goome()");
+      if (icon) S.push("if (appIcon != null) {", "    try {", "        app.goome().icon(appIcon);", "    } catch (GoomeException e) {", "        System.err.println(\"couldnt set the window icon: \" + e.getMessage());", "    }", "}");
       if (S.length) L.push("        app.onStart(() -> {", "            Ui ui = app.ui();", ...S.map((l) => "            " + l), "        });");
       if (hks.length) L.push("        app.onEvent(ev -> {", "            if (ev.type() == Goome.HOTKEY) onHotkey(app.ui(), ev.id());", "            return false;", "        });");
       L.push("        app.onFrame(" + cls + "::draw);");
@@ -2911,6 +2924,7 @@
     const hks = hotkeyBody(ctx, hout);
     const els = [];
     for (const info of ctx.used.values()) els.push(elementCode(ctx, info));
+    if (appIcon(project)) ctx.warn("", "godot takes the window icon from the project settings, the app icon isnt in this code");
     const th = themeLines(ctx);
     const cl = configLines(ctx);
     const bl = bitmapLoads(ctx);
@@ -2955,7 +2969,7 @@
   }
 
   X.langs = {};
-  X.H = { GM, camel, pascal, bytes, cut, strq, num, floats, Out, names, WFLAGS, EFLAGS, TFLAGS, AFLAGS, IFLAGS, THC, finish };
+  X.H = { GM, appIcon, camel, pascal, bytes, cut, strq, num, floats, Out, names, WFLAGS, EFLAGS, TFLAGS, AFLAGS, IFLAGS, THC, finish };
 
   (() => {
     const { GM, strq, num, cut, Out, names, WFLAGS, EFLAGS, TFLAGS, AFLAGS, IFLAGS, finish } = X.H;
@@ -4632,6 +4646,8 @@
       const cl = configLines(c);
       const sec = sectionThemes(c);
 
+      const icon = X.H.appIcon(project);
+      const iconBm = icon ? addBitmap(c, "app_icon", icon.file, icon.img) : null;
       for (const b of c.bitmaps.values()) {
         const init = b.b64 ? "Bitmap::from_bytes(&from_base64(" + q(b.b64) + ")).ok()" : "Bitmap::load(" + q(b.file) + ").ok()";
         c.fields.push({ name: b.field, type: "Option<Bitmap>", init });
@@ -4695,6 +4711,7 @@
         L.push(...stateLit);
         const su = setup("app.ui()", "app.ui()");
         if (sec.length) su.splice(su.findIndex((l) => l === "    " + sec[0]), 0, "    let ui = app.ui();");
+        if (iconBm) L.push("    if let Some(icon) = s." + iconBm.field + ".as_ref() {", "        let _ = app.ui().goome().window_icon(Some(icon));", "    }");
         L.push(...su);
         L.push("    while let Some(mut f) = app.frame() {");
         if (hks.length) L.push("        let hits: Vec<i32> = f.events().iter().filter(|e| e.kind == goome::HOTKEY).map(|e| e.id).collect();", "        for id in hits {", "            on_hotkey(&mut f, &mut s, id);", "        }");
@@ -6297,6 +6314,8 @@
       const hks = hotkeyBody(ctx, hout);
       const els = [];
       for (const info of ctx.used.values()) els.push(elementCode(ctx, info));
+      const icon = X.H.appIcon(project);
+      if (icon) addBitmap(ctx, "app_icon", icon.file, icon.img);
       const th = themeLines(ctx);
       const cl = configLines(ctx);
       const bl = bitmapLoads(ctx);
@@ -6324,9 +6343,13 @@
         const fl = flagsOf(AFLAGS, project.app);
         const extra = project.app.titlebar ? ", windowFlags: goome.WINDOW_RESIZABLE | goome.WINDOW_BORDERLESS | goome.WINDOW_TRANSPARENT | goome.WINDOW_CENTER" : "";
         L.push("const app = new goome.App({ title: " + q(project.title) + ", width: " + (project.app.w | 0) + ", height: " + (project.app.h | 0) + ", flags: " + fl + extra + " });", "");
-        if (th.length || cl.length || ctx.need.g || hks.length) {
+        if (th.length || cl.length || ctx.need.g || hks.length || icon) {
           L.push("app.onStart((a) => {");
           if (ctx.need.g) L.push("    G = a.g;");
+          if (icon) {
+            const v = ctx.gid("app_icon");
+            L.push("    if (" + v + ") {", "        try {", "            a.g.setIcon(" + v + ");", "        } catch (e) {", "            if (!(e instanceof goome.GoomeError)) throw e;", "            console.error(`couldnt set the window icon: ${e.message}`);", "        }", "    }");
+          }
           if (th.length) L.push("    setTheme(a.ui.theme);");
           if (cl.length) L.push("    setConfig(a.ui);");
           if (hks.length) L.push("    grabHotkeys(a.g);");
@@ -8103,6 +8126,8 @@
       const th = themeLines();
       const cl = configLines();
       const sec = sectionThemes();
+      const icon = X.H.appIcon(project);
+      const iconName = icon ? addBitmap("app_icon", icon.file, icon.img) : null;
       const bitmapDecl = [], bitmapLoad = [];
       for (const [id, b] of bitmaps) {
         bitmapDecl.push("var " + b.name + " *goome.Bitmap");
@@ -8175,6 +8200,7 @@
         L.push("    app := goome.NewApp(" + q(project.title) + ", " + (project.app.w | 0) + ", " + (project.app.h | 0) + ", " + R(flagNode(AFLAGS, project.app), 2) + ")");
         if (project.app.titlebar) L.push("    app.Options = goome.Options{WindowFlags: goome.WindowResizable | goome.WindowBorderless | goome.WindowTransparent | goome.WindowCenter}");
         const S = setup("a.UI", "a.G");
+        if (iconName) S.push("if " + iconName + " != nil {", "    _ = a.G.SetIcon(" + iconName + ")", "}");
         if (S.length) L.push("    app.OnStart = func(a *goome.App) {", ...S.map((l) => "        " + l), "    }");
         if (hks.length) L.push("    app.OnEvent = func(a *goome.App, ev goome.Event) bool {", "        if ev.Type == goome.EventHotkey {", "            onHotkey(a.UI, ev.ID)", "        }", "        return false", "    }");
         L.push("    if err := app.Run(draw); err != nil {", '        fmt.Fprintln(os.Stderr, "cant open a window:", err)', "        os.Exit(1)", "    }");
@@ -9856,6 +9882,8 @@
       const hks = hotkeyBody(ctx, hout);
       const els = [];
       for (const info of ctx.used.values()) els.push(elementCode(ctx, info));
+      const icon = X.H.appIcon(project);
+      if (icon) addBitmap(ctx, "app_icon", icon.file, icon.img);
       const th = themeLines(ctx);
       const cl = configLines(ctx);
       const sec = sectionThemes(ctx);
@@ -9915,6 +9943,7 @@
       if (ctx.need.placeholder) L.push("    placeholder = goome.Bitmap.fromArgb(&placeholder_px, 2, 2) catch .{};", "    defer placeholder.deinit();");
       bl.load.forEach((l) => L.push("    " + l));
       bl.free.forEach((l) => L.push("    " + l));
+      if (icon) L.push("    if (app_icon) |*b| g.setIcon(b) catch {};");
       if (th.length) L.push("    setTheme(u);");
       if (cl.length) L.push("    setConfig(u);");
       sec.forEach((l) => L.push("    " + l));
@@ -11570,6 +11599,8 @@
       const hks = hotkeyBody(ctx, hout);
       const els = [];
       for (const info of ctx.used.values()) els.push(elementCode(ctx, info));
+      const icon = X.H.appIcon(project);
+      if (icon) addBitmap(ctx, "app_icon", icon.file, icon.img);
       const th = themeLines(ctx);
       const cl = configLines(ctx);
       const sec = sectionThemes(ctx);
@@ -11607,6 +11638,7 @@
         L.push("    local app = goome.app(" + [title, project.app.w | 0, project.app.h | 0].join(", ") + (fl === "0" ? "" : ", {flags = " + fl + "}") + ")");
         const start = [];
         if (ctx.need.win) start.push("win = app.g");
+        if (icon) start.push("if data.app_icon then", "    app.g:window_icon(data.app_icon)", "end");
         if (th.length) start.push("set_theme(app.ui:theme())");
         if (cl.length) start.push("set_config(app.ui)");
         if (hks.length) start.push(...grab("app.g"));
@@ -11620,6 +11652,7 @@
         } else L.push("    local g, err = goome.open{title = " + title + ", no_capture = true}");
         L.push("    if not g then", '        io.stderr:write("cant open ' + (app ? "a window" : "an overlay") + ': " .. tostring(err) .. "\\n")', "        return 1", "    end");
         if (ctx.need.win) L.push("    win = g");
+        if (icon) L.push("    if data.app_icon then", "        g:window_icon(data.app_icon)", "    end");
         L.push("    local ui = g:ui()");
         if (th.length) L.push("    set_theme(ui:theme())");
         if (cl.length) L.push("    set_config(ui)");

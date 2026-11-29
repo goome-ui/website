@@ -464,5 +464,5 @@
     modalBox(title, h("p", { class: "muted", style: { margin: 0 }, text: "cant get it back unless you undo." }), cb, "Delete");
   }
 
-  Object.assign(A, { renderTheme, importTheme, exportTheme, download, slug, prompt2, confirm2 });
+  Object.assign(A, { renderTheme, importTheme, exportTheme, download, slug, prompt2, confirm2, loadImage });
 })();
