@@ -140,7 +140,7 @@ function coverage() {
   const app = JSON.parse(JSON.stringify(p));
   app.mode = "app";
   app.title = "app mode";
-  app.app = { w: 800, h: 500, titlebar: true, menubar: true, statusbar: true, nopad: true, status: "{function} items" };
+  app.app = { w: 800, h: 500, titlebar: true, menubar: true, statusbar: true, nopad: true, status: "{function} items", icon: { img: PNG, file: "app.png" } };
   app.root = app.root.filter((n) => n.type !== "window" && n.type !== "el" && n.type !== "label").concat(cell.kids[0]);
   app.theme = GM.normTheme(Object.assign({}, GM.PRESETS[1], { quick: { accent: 0xFF3366FF, dark: false, radius: 6, scale: 1.5 } }));
   app.settings = Object.assign({}, GM.SETTINGS_DEFAULT, { iconSource: "file", indent: 2 });
@@ -264,3 +264,16 @@ test("generated programs run on the test backend", { skip: !real }, () => {
 });
 
 module.exports = { coverage };
+
+test("node: sky preset and the window icon", () => {
+  const p = GM.starterProject();
+  p.theme = GM.normTheme(GM.PRESETS.find((t) => t.id === "sky"));
+  p.app.icon = { img: PNG, file: "app.png" };
+  assert.ok(!gen(p).code.includes("setIcon("), "no icon on an overlay");
+  p.mode = "app";
+  const code = gen(p).code;
+  assert.ok(code.includes("goome.PRESET_SKY"), "sky preset");
+  for (const re of [/a\.g\.setIcon\(appIcon\);\n\s+\} catch \(e\) \{/]) assert.match(code, re);
+  p.settings = Object.assign({}, GM.SETTINGS_DEFAULT, { iconSource: "files" });
+  assert.ok(gen(p).files.includes("app.png"), "file mode lists the icon");
+});

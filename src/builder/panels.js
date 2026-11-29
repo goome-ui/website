@@ -1022,6 +1022,21 @@
       add(fBool(ap, "statusbar", "GOOME_APP_STATUSBAR", { side: true }));
       if (p.app.statusbar) add(fText(ap, "status", "Status text"));
       add(fBool(ap, "nopad", "GOOME_APP_NO_PAD"));
+      add(h("div", { class: "sec", text: "Window icon" }));
+      const ic = p.app.icon;
+      add(h("div", { class: "row" },
+        ic ? h("img", { src: ic.img, alt: "window icon", style: { width: "32px", height: "32px", objectFit: "contain" } }) : h("span", { class: "muted", text: "default icon" }),
+        h("button", { class: "btn sm", onclick: () => A.loadImage((img, file) => {
+          snap();
+          p.app.icon = { img, file: "app_icon." + (file.split(".").pop() || "png") };
+          changed();
+        }) }, icon("ul"), ic ? "Replace" : "Load a picture"),
+        ic ? h("button", { class: "btn sm ghost bad", title: "back to the default icon", onclick: () => {
+          snap();
+          delete p.app.icon;
+          changed();
+        } }, icon("trash")) : null));
+      add(h("p", { class: "muted", style: { fontSize: "12px" }, text: "goome_window_icon, a png up to 1024 px a side. wayland needs xdg-toplevel-icon, godot uses its project settings instead." }));
     }
     add(h("div", { class: "sec", text: "Grid" }));
     const g = { p: p.grid, id: "grid" };

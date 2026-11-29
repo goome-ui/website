@@ -89,23 +89,28 @@
       bg: 0xFF1C1418, panel: 0xEE241A1F, border: 0x22FFD6E4, text: 0xFFF5E8EE, text_dim: 0xFFB09AA5, accent: 0xFFF27BA6,
       accent_text: 0xFF2A0D18, hover: 0xFF3A2A31, active: 0xFF46333C, input_bg: 0xFF2E2228, radius: 14,
     }),
+    preset("sky", "Sky", "light", {
+      bg: 0xFFEEF4FA, panel: 0xF6FAFCFF, border: 0x261E3A5C, text: 0xFF15243A, text_dim: 0xFF5D6E85, accent: 0xFF2F7BF6,
+      accent_text: 0xFFFFFFFF, hover: 0xFFDCE7F3, active: 0xFFCBDAEB, input_bg: 0xFFE3ECF6, shadow: 0x3014325A, radius: 12,
+    }),
   ];
   GM.themeBase = (t) => (t && t.base === "light" ? GM.LIGHT : GM.DARK);
+  const dataImg = (s) => (typeof s === "string" && /^data:image\//i.test(s) ? s : "");
   GM.normTheme = (t) => {
     const base = GM.themeBase(t);
     const out = { id: (t && t.id) || GM.uid("t"), name: (t && t.name) || "My theme", base: t && t.base === "light" ? "light" : "dark" };
     for (const k of GM.THEME_COLORS) out[k] = t && Number.isFinite(+t[k]) ? (+t[k]) >>> 0 : base[k];
     for (const k of GM.THEME_SIZES) out[k] = t && Number.isFinite(+t[k]) ? +t[k] : base[k];
-    for (const k of GM.THEME_SKINS.concat(GM.EXTRA_SKINS)) out[k] = t && t[k] && t[k].img ? { img: String(t[k].img), file: String(t[k].file || k + ".png"), l: +t[k].l || 0, t: +t[k].t || 0, r: +t[k].r || 0, b: +t[k].b || 0, iw: +t[k].iw || 0, ih: +t[k].ih || 0 } : null;
+    for (const k of GM.THEME_SKINS.concat(GM.EXTRA_SKINS)) out[k] = t && t[k] && dataImg(t[k].img) ? { img: t[k].img, file: String(t[k].file || k + ".png"), l: +t[k].l || 0, t: +t[k].t || 0, r: +t[k].r || 0, b: +t[k].b || 0, iw: +t[k].iw || 0, ih: +t[k].ih || 0 } : null;
     out.icons = {};
-    if (t && t.icons) for (const k of GM.ICON_NAMES) if (t.icons[k] && t.icons[k].img) out.icons[k] = { img: String(t.icons[k].img), file: String(t.icons[k].file || "icon_" + k + ".png") };
+    if (t && t.icons) for (const k of GM.ICON_NAMES) if (t.icons[k] && dataImg(t.icons[k].img)) out.icons[k] = { img: t.icons[k].img, file: String(t.icons[k].file || "icon_" + k + ".png") };
     out.icon_tint = t && +t.icon_tint ? 1 : 0;
     for (const k of GM.THEME_FONTS) out[k] = t && typeof t[k] === "string" ? t[k].slice(0, 80) : "";
     const q = t && t.quick;
     if (q) out.quick = { accent: (+q.accent >>> 0) || 0xFF6FDC5F, dark: q.dark !== false, radius: Number.isFinite(+q.radius) ? +q.radius : 10, scale: +q.scale > 0 ? Math.min(4, +q.scale) : 1 };
     return out;
   };
-  GM.PRESET_ENUM = { dark: "DARK", light: "LIGHT", midnight: "MIDNIGHT", paper: "PAPER", mint: "MINT", contrast: "HIGH_CONTRAST", rose: "ROSE" };
+  GM.PRESET_ENUM = { dark: "DARK", light: "LIGHT", midnight: "MIDNIGHT", paper: "PAPER", mint: "MINT", contrast: "HIGH_CONTRAST", rose: "ROSE", sky: "SKY" };
   GM.themeMake = (accent, dark, radius) => {
     const t = Object.assign({}, dark ? GM.DARK : GM.LIGHT);
     const mix = (a, b, x) => {
@@ -491,6 +496,7 @@
     return p;
   };
 
+  const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   GM.normProject = (o) => {
     const p = GM.starterProject();
     if (!o || typeof o !== "object") return p;
@@ -499,24 +505,45 @@
       app: Object.assign({}, p.app, o.app || {}), root: Array.isArray(o.root) ? o.root : [], theme: GM.applyQuick(GM.normTheme(o.theme || GM.PRESETS[0])),
       themes: Array.isArray(o.themes) ? o.themes.map(GM.normTheme) : [], elements: Array.isArray(o.elements) ? o.elements.map(GM.normElement) : [],
       grid: Object.assign({}, p.grid, o.grid || {}),
-      vars: Array.isArray(o.vars) ? o.vars.filter((v) => v && v.name && GM.VAR_TYPES[v.type]).map((v) => Object.assign({ id: GM.uid("v"), min: 0, max: 1 }, v)) : [],
-      hotkeys: Array.isArray(o.hotkeys) ? o.hotkeys.filter((k) => k && k.combo) : [],
+      vars: Array.isArray(o.vars) ? o.vars.filter((v) => plain(v) && v.name && GM.VAR_TYPES[v.type]).map((v) => Object.assign({ id: GM.uid("v"), min: 0, max: 1 }, v)) : [],
+      hotkeys: Array.isArray(o.hotkeys) ? o.hotkeys.filter((k) => plain(k) && k.combo).map((k) => Object.assign(k, { actions: Array.isArray(k.actions) ? k.actions.filter(plain) : [] })) : [],
       config: GM.normConfig(o.config),
     };
+    const ic = out.app.icon;
+    if (ic && typeof ic === "object" && dataImg(ic.img)) out.app.icon = { img: ic.img, file: String(ic.file || "app_icon.png") };
+    else delete out.app.icon;
     if (o.settings && typeof o.settings === "object") out.settings = Object.assign({}, GM.SETTINGS_DEFAULT, o.settings);
-    GM.walk(out.root, (n) => {
-      if (!n.id) n.id = GM.uid();
-      const def = GM.TYPES[n.type];
-      n.p = Object.assign(GM.clone(def ? def.p : {}), n.p || {});
-      const k = GM.slotCount(n);
-      if (k) {
-        n.kids = Array.isArray(n.kids) ? n.kids : [];
-        while (n.kids.length < k) n.kids.push([]);
-      }
-    });
-    out.root = out.root.filter((n) => GM.TYPES[n.type]);
+    out.root = GM.normNodes(out.root).filter((n) => GM.TYPES[n.type]);
     return out;
   };
+
+  GM.safeFmt = (f) => (typeof f === "string" && /^(?:[^%]|%%)*(?:%[-+ #0]*\d*(?:\.\d*)?[eEfFgG](?:[^%]|%%)*)?$/.test(f) ? f : "");
+  GM.normNode = (n) => {
+    if (!n.id || typeof n.id === "object") n.id = GM.uid();
+    const def = GM.TYPES[n.type];
+    const p = Object.assign(GM.clone(def ? def.p : {}), plain(n.p) ? n.p : {});
+    for (const k of Object.keys(p)) {
+      const v = p[k], d = def ? def.p[k] : undefined;
+      if (typeof d === "string") p[k] = typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+      else if (typeof d === "number") p[k] = (typeof v === "number" || typeof v === "string") && Number.isFinite(+v) ? +v : 0;
+      else if (typeof d === "boolean") p[k] = !!v;
+      else if (d !== undefined) p[k] = plain(v) ? v : {};
+      else if (v === null || typeof v === "object") delete p[k];
+    }
+    if (n.type === "slider") p.fmt = GM.safeFmt(p.fmt);
+    n.p = p;
+    if (plain(n.on)) for (const e of Object.keys(n.on)) n.on[e] = Array.isArray(n.on[e]) ? n.on[e].filter(plain) : [];
+    else delete n.on;
+    const k = GM.slotCount(n);
+    if (k) {
+      n.kids = Array.isArray(n.kids) ? n.kids : [];
+      while (n.kids.length < k) n.kids.push([]);
+    }
+    if (Array.isArray(n.kids)) n.kids = n.kids.map(GM.normNodes);
+    else delete n.kids;
+    return n;
+  };
+  GM.normNodes = (list) => (Array.isArray(list) ? list.filter(plain).map(GM.normNode) : []);
 
   GM.normElement = (e) => {
     const d = GM.newElement(e && e.name);
@@ -526,13 +553,16 @@
     out.name = GM.ident(out.name);
     out.resizable = Object.assign(GM.newElement().resizable, out.resizable || {});
     out.value = Object.assign(GM.newElement().value, out.value || {});
-    for (const k of ["params", "state", "events", "parts"]) if (!Array.isArray(out[k])) out[k] = [];
+    for (const k of ["params", "state", "events", "parts"]) out[k] = Array.isArray(out[k]) ? out[k].filter(plain) : [];
+    for (const x of out.params.concat(out.state)) if (typeof x.name !== "string" || !/^[A-Za-z_]\w*$/.test(x.name)) x.name = GM.ident(typeof x.name === "string" ? x.name : "");
     const fix = (list) => list.forEach((pt) => {
       pt.id = pt.id || GM.uid("p");
       const k = GM.PART_KINDS[pt.kind];
-      if (k) pt.f = Object.assign(GM.clone(k.f), pt.f || {});
+      if (k) pt.f = Object.assign(GM.clone(k.f), plain(pt.f) ? pt.f : {});
+      if (pt.kind === "bitmap") pt.f.img = dataImg(pt.f.img);
+      if (pt.kind === "widget") pt.w = GM.normNodes([pt.w])[0];
       if (pt.kind === "group") {
-        pt.kids = Array.isArray(pt.kids) ? pt.kids : [];
+        pt.kids = Array.isArray(pt.kids) ? pt.kids.filter(plain) : [];
         pt.drag = Object.assign({ on: false, axis: "free", snap: 0, bounds: "element", rect: { x: 0, y: 0, w: 100, h: 40 }, handle: "" }, pt.drag || {});
         fix(pt.kids);
       }
@@ -826,6 +856,7 @@
   };
 
   GM.VAR_TYPES = { bool: "yes/no", int: "whole number", float: "number", string: "text", color: "color", list: "list of text" };
+  for (const t of [GM.TYPES, GM.PART_KINDS, GM.VAR_TYPES]) Object.setPrototypeOf(t, null);
   GM.varDefault = (type) => ({ bool: false, int: 0, float: 0, string: "", color: 0xFF6FDC5F, list: "one\ntwo\nthree" })[type];
   GM.newVar = (project, type, base) => {
     const v = { id: GM.uid("v"), name: GM.uniqueVar(project, base || type), type, def: GM.varDefault(type), min: 0, max: type === "int" ? 100 : 1 };
